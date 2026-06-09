@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TechStore | Loja Virtual</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { background:#f4f6f9; color:#222; }
+  /* Header */
+  header { background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.08); position:sticky; top:0; z-index:50; }
+  .header-inner { max-width:1200px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; gap:20px; }
+  .logo { font-size:22px; font-weight:800; color:#5b21b6; white-space:nowrap; }
+  .search { flex:1; display:flex; }
+  .search input { flex:1; padding:11px 16px; border:2px solid #e5e7eb; border-radius:10px 0 0 10px; font-size:15px; outline:none; }
+  .search input:focus { border-color:#7c3aed; }
+  .search button { padding:0 18px; border:none; background:#7c3aed; color:#fff; border-radius:0 10px 10px 0; cursor:pointer; font-size:16px; }
+  .cart-btn { position:relative; background:none; border:none; font-size:26px; cursor:pointer; }
+  .badge { position:absolute; top:-6px; right:-10px; background:#ef4444; color:#fff; font-size:11px; font-weight:700; border-radius:10px; padding:2px 6px; min-width:18px; }
+  /* Categorias */
+  .cats { max-width:1200px; margin:20px auto 0; padding:0 20px; display:flex; gap:10px; flex-wrap:wrap; }
+  .cats button { padding:8px 18px; border:none; border-radius:20px; background:#fff; cursor:pointer; font-size:14px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .cats button.active { background:#7c3aed; color:#fff; }
+  /* Grid produtos */
+  .products { max-width:1200px; margin:24px auto; padding:0 20px; display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:20px; }
+  .prod { background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.07); transition:transform .15s; display:flex; flex-direction:column; }
+  .prod:hover { transform:translateY(-4px); }
+  .prod .img { font-size:64px; text-align:center; padding:30px 0; background:linear-gradient(135deg,#ede9fe,#fdf2f8); }
+  .prod .info { padding:16px; flex:1; display:flex; flex-direction:column; }
+  .prod h3 { font-size:15px; margin-bottom:4px; }
+  .prod .cat { font-size:12px; color:#888; margin-bottom:8px; }
+  .stars { color:#f59e0b; font-size:13px; margin-bottom:8px; }
+  .price { font-size:20px; font-weight:800; color:#5b21b6; margin-bottom:4px; }
+  .parcel { font-size:12px; color:#16a34a; margin-bottom:12px; }
+  .prod button { margin-top:auto; padding:11px; border:none; border-radius:10px; background:#7c3aed; color:#fff; font-weight:700; cursor:pointer; }
+  .prod button:hover { background:#6d28d9; }
+  .empty-msg { grid-column:1/-1; text-align:center; color:#888; padding:60px; }
+  /* Carrinho */
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:99; display:none; }
+  .overlay.open { display:block; }
+  .drawer { position:fixed; top:0; right:-420px; width:100%; max-width:400px; height:100vh; background:#fff; z-index:100; transition:right .3s; display:flex; flex-direction:column; box-shadow:-5px 0 25px rgba(0,0,0,.15); }
+  .drawer.open { right:0; }
+  .drawer-head { padding:20px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; }
+  .drawer-head h2 { font-size:18px; }
+  .close { background:none; border:none; font-size:24px; cursor:pointer; color:#888; }
+  .cart-items { flex:1; overflow-y:auto; padding:16px 20px; }
+  .ci { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid #f0f0f0; align-items:center; }
+  .ci .emoji { font-size:34px; }
+  .ci .det { flex:1; }
+  .ci .det h4 { font-size:14px; }
+  .ci .det .p { color:#5b21b6; font-weight:700; font-size:14px; }
+  .qty { display:flex; align-items:center; gap:8px; }
+  .qty button { width:26px; height:26px; border:1px solid #ddd; background:#fff; border-radius:6px; cursor:pointer; font-weight:700; }
+  .drawer-foot { padding:20px; border-top:1px solid #eee; }
+  .total-row { display:flex; justify-content:space-between; font-size:18px; font-weight:800; margin-bottom:14px; }
+  .checkout { width:100%; padding:15px; border:none; border-radius:12px; background:#16a34a; color:#fff; font-size:16px; font-weight:700; cursor:pointer; }
+  .checkout:hover { background:#15803d; }
+  .checkout:disabled { background:#ccc; cursor:default; }
+  .empty-cart { text-align:center; color:#999; padding:40px 0; }
+  /* Toast */
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); background:#222; color:#fff; padding:12px 24px; border-radius:30px; font-size:14px; transition:transform .3s; z-index:200; }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  /* Modal checkout */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:150; display:none; align-items:center; justify-content:center; padding:16px; }
+  .modal.open { display:flex; }
+  .modal-box { background:#fff; border-radius:16px; padding:28px; width:100%; max-width:420px; }
+  .modal-box h2 { margin-bottom:16px; color:#5b21b6; }
+  .modal-box label { font-size:13px; font-weight:600; display:block; margin:10px 0 4px; }
+  .modal-box input, .modal-box select { width:100%; padding:11px; border:2px solid #e5e7eb; border-radius:10px; font-size:14px; }
+  .modal-box input:focus { border-color:#7c3aed; outline:none; }
+  .success { text-align:center; padding:20px 0; }
+  .success .check { font-size:60px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="logo">⚡ TechStore</div>
+    <div class="search">
+      <input type="text" id="search" placeholder="Buscar produtos..." oninput="render()">
+      <button>🔍</button>
+    </div>
+    <button class="cart-btn" onclick="toggleCart(true)">🛒<span class="badge" id="badge">0</span></button>
+  </div>
+</header>
+
+<div class="cats" id="cats"></div>
+<div class="products" id="products"></div>
+
+<!-- Carrinho -->
+<div class="overlay" id="overlay" onclick="toggleCart(false)"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2>🛒 Seu Carrinho</h2>
+    <button class="close" onclick="toggleCart(false)">✕</button>
+  </div>
+  <div class="cart-items" id="cart-items"></div>
+  <div class="drawer-foot">
+    <div class="total-row"><span>Total</span><span id="total">R$ 0,00</span></div>
+    <button class="checkout" id="checkout-btn" onclick="openCheckout()">Finalizar Compra</button>
+  </div>
+</div>
+
+<!-- Checkout -->
+<div class="modal" id="modal">
+  <div class="modal-box" id="modal-content"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PRODUCTS = [
+  { id:1, name:"Notebook Gamer X15", cat:"Notebooks", price:4599.90, emoji:"💻", rating:5 },
+  { id:2, name:"Notebook Ultrafino Air", cat:"Notebooks", price:3299.00, emoji:"💻", rating:4 },
+  { id:3, name:"Smartphone Pro Max 256GB", cat:"Celulares", price:5899.00, emoji:"📱", rating:5 },
+  { id:4, name:"Smartphone Lite 128GB", cat:"Celulares", price:1499.90, emoji:"📱", rating:4 },
+  { id:5, name:"Fone Bluetooth ANC", cat:"Áudio", price:399.90, emoji:"🎧", rating:5 },
+  { id:6, name:"Caixa de Som Portátil", cat:"Áudio", price:249.90, emoji:"🔊", rating:4 },
+  { id:7, name:"Smart TV 55\" 4K", cat:"TVs", price:2799.00, emoji:"📺", rating:5 },
+  { id:8, name:"Smart TV 43\" Full HD", cat:"TVs", price:1699.00, emoji:"📺", rating:4 },
+  { id:9, name:"Mouse Gamer RGB", cat:"Acessórios", price:159.90, emoji:"🖱️", rating:4 },
+  { id:10, name:"Teclado Mecânico", cat:"Acessórios", price:329.90, emoji:"⌨️", rating:5 },
+  { id:11, name:"Smartwatch Fit Pro", cat:"Acessórios", price:899.00, emoji:"⌚", rating:4 },
+  { id:12, name:"Câmera Action 4K", cat:"Acessórios", price:1199.00, emoji:"📷", rating:5 },
+];
+const CATS = ["Todos", ...new Set(PRODUCTS.map(p => p.cat))];
+let cart = {};   // id -> qty
+let activeCat = "Todos";
+
+try { cart = JSON.parse(localStorage.getItem('cart') || '{}'); } catch(e) {}
+const saveCart = () => { try { localStorage.setItem('cart', JSON.stringify(cart)); } catch(e) {} };
+
+const fmt = v => v.toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+const $ = id => document.getElementById(id);
+
+function renderCats() {
+  $('cats').innerHTML = '';
+  CATS.forEach(c => {
+    const b = document.createElement('button');
+    b.textContent = c;
+    b.className = c === activeCat ? 'active' : '';
+    b.onclick = () => { activeCat = c; renderCats(); render(); };
+    $('cats').appendChild(b);
+  });
+}
+
+function render() {
+  const term = $('search').value.toLowerCase();
+  const shown = PRODUCTS.filter(p =>
+    (activeCat === "Todos" || p.cat === activeCat) &&
+    p.name.toLowerCase().includes(term));
+  $('products').innerHTML = shown.length ? '' : '<p class="empty-msg">Nenhum produto encontrado 😕</p>';
+  shown.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'prod';
+    d.innerHTML = `
+      <div class="img">${p.emoji}</div>
+      <div class="info">
+        <h3>${p.name}</h3>
+        <div class="cat">${p.cat}</div>
+        <div class="stars">${'★'.repeat(p.rating)}${'☆'.repeat(5-p.rating)}</div>
+        <div class="price">${fmt(p.price)}</div>
+        <div class="parcel">em até 10x de ${fmt(p.price/10)} sem juros</div>
+        <button>Adicionar ao carrinho</button>
+      </div>`;
+    d.querySelector('button').onclick = () => addToCart(p.id);
+    $('products').appendChild(d);
+  });
+}
+
+function addToCart(id) {
+  cart[id] = (cart[id] || 0) + 1;
+  saveCart(); renderCart();
+  toast('✅ Adicionado ao carrinho!');
+}
+function changeQty(id, delta) {
+  cart[id] = (cart[id] || 0) + delta;
+  if (cart[id] <= 0) delete cart[id];
+  saveCart(); renderCart();
+}
+function renderCart() {
+  const ids = Object.keys(cart);
+  const totalQty = ids.reduce((s,id) => s + cart[id], 0);
+  $('badge').textContent = totalQty;
+  const box = $('cart-items');
+  box.innerHTML = ids.length ? '' : '<p class="empty-cart">Carrinho vazio 🛒</p>';
+  let total = 0;
+  ids.forEach(id => {
+    const p = PRODUCTS.find(p => p.id == id);
+    total += p.price * cart[id];
+    const div = document.createElement('div');
+    div.className = 'ci';
+    div.innerHTML = `
+      <div class="emoji">${p.emoji}</div>
+      <div class="det"><h4>${p.name}</h4><div class="p">${fmt(p.price)}</div></div>
+      <div class="qty">
+        <button>−</button><span>${cart[id]}</span><button>+</button>
+      </div>`;
+    const [minus, plus] = div.querySelectorAll('.qty button');
+    minus.onclick = () => changeQty(id, -1);
+    plus.onclick = () => changeQty(id, 1);
+    box.appendChild(div);
+  });
+  $('total').textContent = fmt(total);
+  $('checkout-btn').disabled = !ids.length;
+}
+function toggleCart(open) {
+  $('drawer').classList.toggle('open', open);
+  $('overlay').classList.toggle('open', open);
+}
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function openCheckout() {
+  toggleCart(false);
+  $('modal-content').innerHTML = `
+    <h2>Finalizar Compra</h2>
+    <label>Nome completo</label><input id="f-nome" placeholder="Seu nome">
+    <label>E-mail</label><input id="f-email" type="email" placeholder="voce@email.com">
+    <label>Endereço de entrega</label><input id="f-end" placeholder="Rua, número, cidade">
+    <label>Pagamento</label>
+    <select id="f-pag">
+      <option>Cartão de crédito</option><option>Pix</option><option>Boleto</option>
+    </select>
+    <button class="checkout" style="margin-top:18px" onclick="confirmOrder()">Confirmar pedido</button>`;
+  $('modal').classList.add('open');
+}
+function confirmOrder() {
+  const nome = $('f-nome').value.trim();
+  const email = $('f-email').value.trim();
+  const end = $('f-end').value.trim();
+  if (!nome || !email.includes('@') || !end) { toast('⚠️ Preencha todos os campos'); return; }
+  const num = Math.floor(100000 + Math.random()*900000);
+  cart = {}; saveCart(); renderCart();
+  $('modal-content').innerHTML = `
+    <div class="success">
+      <div class="check">✅</div>
+      <h2>Pedido confirmado!</h2>
+      <p style="color:#666;margin:10px 0">Obrigado, ${nome.split(' ')[0]}!<br>Pedido <b>#${num}</b> — confirmação enviada para ${email}.</p>
+      <button class="checkout" style="margin-top:14px" onclick="document.getElementById('modal').classList.remove('open')">Continuar comprando</button>
+    </div>`;
+}
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').classList.remove('open'); });
+
+renderCats(); render(); renderCart();
+</script>
+</body>
+</html>

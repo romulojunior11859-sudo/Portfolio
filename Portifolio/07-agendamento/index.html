@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BarberPro | Agendamento Online</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { background:#111418; color:#e8e8e8; min-height:100vh; }
+  header { text-align:center; padding:40px 20px 24px; background:linear-gradient(180deg,#1a1f26,#111418); }
+  h1 { font-size:32px; }
+  h1 span { color:#d4a843; }
+  .sub { color:#9aa3ad; margin-top:6px; }
+  .wrap { max-width:760px; margin:0 auto; padding:20px; }
+  /* Steps indicator */
+  .steps { display:flex; justify-content:center; gap:0; margin-bottom:28px; }
+  .step { display:flex; align-items:center; gap:8px; color:#666; font-size:13px; }
+  .step .n { width:30px; height:30px; border-radius:50%; background:#222831; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .step.active { color:#d4a843; }
+  .step.active .n { background:#d4a843; color:#111; }
+  .step.done .n { background:#2e7d32; color:#fff; }
+  .step:not(:last-child)::after { content:''; width:40px; height:2px; background:#222831; margin:0 12px; }
+  .panel { background:#1a1f26; border-radius:16px; padding:28px; }
+  h2 { font-size:20px; margin-bottom:18px; }
+  /* Serviços */
+  .svc { display:flex; align-items:center; gap:14px; padding:16px; border:2px solid #2a313b; border-radius:12px; margin-bottom:12px; cursor:pointer; transition:border-color .15s; }
+  .svc:hover { border-color:#d4a84366; }
+  .svc.sel { border-color:#d4a843; background:#d4a84311; }
+  .svc .ic { font-size:30px; }
+  .svc .inf { flex:1; }
+  .svc .inf h3 { font-size:16px; }
+  .svc .inf p { color:#9aa3ad; font-size:13px; }
+  .svc .pr { font-weight:800; color:#d4a843; font-size:17px; }
+  /* Profissionais */
+  .pros { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+  .pro { text-align:center; padding:18px 10px; border:2px solid #2a313b; border-radius:12px; cursor:pointer; }
+  .pro:hover { border-color:#d4a84366; }
+  .pro.sel { border-color:#d4a843; background:#d4a84311; }
+  .pro .av { font-size:40px; }
+  .pro h3 { font-size:15px; margin:8px 0 2px; }
+  .pro p { font-size:12px; color:#9aa3ad; }
+  /* Calendário */
+  .cal-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .cal-head button { background:#222831; border:none; color:#e8e8e8; width:34px; height:34px; border-radius:8px; cursor:pointer; font-size:16px; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; text-align:center; }
+  .dow { font-size:12px; color:#9aa3ad; padding:6px 0; }
+  .day { padding:10px 0; border-radius:10px; cursor:pointer; font-size:14px; background:#222831; }
+  .day:hover:not(.off) { background:#d4a84333; }
+  .day.off { opacity:.25; cursor:default; }
+  .day.sel { background:#d4a843; color:#111; font-weight:800; }
+  /* Horários */
+  .slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(86px,1fr)); gap:10px; margin-top:18px; }
+  .slot { padding:11px 0; text-align:center; border:2px solid #2a313b; border-radius:10px; cursor:pointer; font-size:14px; }
+  .slot:hover:not(.taken) { border-color:#d4a843; }
+  .slot.sel { background:#d4a843; color:#111; font-weight:800; border-color:#d4a843; }
+  .slot.taken { opacity:.3; cursor:default; text-decoration:line-through; }
+  /* Form / resumo */
+  label { display:block; font-size:13px; color:#9aa3ad; margin:14px 0 6px; }
+  input { width:100%; padding:13px; border-radius:10px; border:2px solid #2a313b; background:#111418; color:#fff; font-size:15px; }
+  input:focus { outline:none; border-color:#d4a843; }
+  .resume { background:#111418; border-radius:12px; padding:18px; margin-top:18px; font-size:14px; line-height:2; }
+  .resume b { color:#d4a843; }
+  .nav { display:flex; gap:12px; margin-top:24px; }
+  .btn { flex:1; padding:15px; border:none; border-radius:12px; font-size:16px; font-weight:700; cursor:pointer; }
+  .btn-next { background:#d4a843; color:#111; }
+  .btn-next:hover { background:#e0b955; }
+  .btn-next:disabled { background:#3a3f47; color:#777; cursor:default; }
+  .btn-back { background:#222831; color:#e8e8e8; flex:0 0 110px; }
+  .success { text-align:center; padding:30px 10px; }
+  .success .big { font-size:64px; margin-bottom:10px; }
+  /* Agendamentos salvos */
+  .my { margin-top:24px; }
+  .my h2 { font-size:16px; color:#9aa3ad; }
+  .appt { background:#1a1f26; border-left:4px solid #d4a843; border-radius:10px; padding:14px 16px; margin-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:14px; }
+  .appt button { background:none; border:none; color:#e57373; cursor:pointer; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>💈 Barber<span>Pro</span></h1>
+  <p class="sub">Agende seu horário em menos de 1 minuto</p>
+</header>
+
+<div class="wrap">
+  <div class="steps" id="steps"></div>
+  <div class="panel" id="panel"></div>
+  <div class="my" id="my"></div>
+</div>
+
+<script>
+const SERVICES = [
+  { id:1, name:"Corte de cabelo", desc:"Tesoura ou máquina, com lavagem", price:45, mins:40, icon:"✂️" },
+  { id:2, name:"Barba completa", desc:"Modelagem + toalha quente", price:35, mins:30, icon:"🪒" },
+  { id:3, name:"Corte + Barba", desc:"Combo com desconto", price:70, mins:60, icon:"💈" },
+  { id:4, name:"Sobrancelha", desc:"Design na navalha", price:20, mins:15, icon:"👁️" },
+];
+const PROS = [
+  { id:1, name:"Carlos", spec:"Cortes clássicos", av:"🧔" },
+  { id:2, name:"Diego", spec:"Degradê e navalhado", av:"👨‍🦱" },
+  { id:3, name:"Rafael", spec:"Barba e visagismo", av:"🧑" },
+];
+const HOURS = ["09:00","09:45","10:30","11:15","13:00","13:45","14:30","15:15","16:00","16:45","17:30","18:15"];
+const STEP_NAMES = ["Serviço","Profissional","Data e Hora","Confirmar"];
+
+let state = { step:0, service:null, pro:null, date:null, time:null, viewMonth:null };
+let appointments = [];
+try { appointments = JSON.parse(localStorage.getItem('appts') || '[]'); } catch(e) {}
+const save = () => { try { localStorage.setItem('appts', JSON.stringify(appointments)); } catch(e) {} };
+
+const $ = id => document.getElementById(id);
+const today = new Date(); today.setHours(0,0,0,0);
+state.viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+// horários "ocupados" gerados deterministicamente por data+profissional (simula agenda real)
+function isTaken(dateStr, proId, hour) {
+  if (appointments.some(a => a.date === dateStr && a.proId === proId && a.time === hour)) return true;
+  let h = 0;
+  const s = dateStr + proId + hour;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h % 10 < 3; // ~30% ocupados
+}
+
+function renderSteps() {
+  $('steps').innerHTML = STEP_NAMES.map((n, i) =>
+    `<div class="step ${i === state.step ? 'active' : i < state.step ? 'done' : ''}">
+      <div class="n">${i < state.step ? '✓' : i+1}</div>${n}</div>`).join('');
+}
+
+function render() {
+  renderSteps();
+  const p = $('panel');
+  if (state.step === 0) {
+    p.innerHTML = `<h2>Escolha o serviço</h2>` + SERVICES.map(s => `
+      <div class="svc ${state.service?.id === s.id ? 'sel' : ''}" onclick="pick('service',${s.id})">
+        <div class="ic">${s.icon}</div>
+        <div class="inf"><h3>${s.name}</h3><p>${s.desc} · ${s.mins} min</p></div>
+        <div class="pr">R$ ${s.price}</div>
+      </div>`).join('') + nav(!state.service);
+  }
+  if (state.step === 1) {
+    p.innerHTML = `<h2>Escolha o profissional</h2><div class="pros">` + PROS.map(pr => `
+      <div class="pro ${state.pro?.id === pr.id ? 'sel' : ''}" onclick="pick('pro',${pr.id})">
+        <div class="av">${pr.av}</div><h3>${pr.name}</h3><p>${pr.spec}</p>
+      </div>`).join('') + `</div>` + nav(!state.pro);
+  }
+  if (state.step === 2) renderCalendar();
+  if (state.step === 3) {
+    p.innerHTML = `<h2>Confirme seu agendamento</h2>
+      <label>Seu nome</label><input id="c-nome" placeholder="Nome completo">
+      <label>WhatsApp</label><input id="c-tel" placeholder="(00) 90000-0000">
+      <div class="resume">
+        ${state.service.icon} <b>${state.service.name}</b> — R$ ${state.service.price}<br>
+        ${state.pro.av} Profissional: <b>${state.pro.name}</b><br>
+        📅 <b>${fmtDate(state.date)}</b> às <b>${state.time}</b>
+      </div>` + nav(false, 'Confirmar ✓');
+  }
+  renderMy();
+}
+
+function nav(disabled, label = 'Continuar →') {
+  return `<div class="nav">
+    ${state.step > 0 ? `<button class="btn btn-back" onclick="back()">← Voltar</button>` : ''}
+    <button class="btn btn-next" ${disabled ? 'disabled' : ''} onclick="next()">${label}</button>
+  </div>`;
+}
+
+function renderCalendar() {
+  const vm = state.viewMonth;
+  const monthName = vm.toLocaleDateString('pt-BR', { month:'long', year:'numeric' });
+  const first = new Date(vm.getFullYear(), vm.getMonth(), 1).getDay();
+  const days = new Date(vm.getFullYear(), vm.getMonth()+1, 0).getDate();
+  let cells = ['D','S','T','Q','Q','S','S'].map(d => `<div class="dow">${d}</div>`).join('');
+  cells += '<div></div>'.repeat(first);
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(vm.getFullYear(), vm.getMonth(), d);
+    const past = dt < today || dt.getDay() === 0; // domingo fechado
+    const ds = dateStr(dt);
+    cells += `<div class="day ${past ? 'off' : ''} ${state.date === ds ? 'sel' : ''}"
+      ${past ? '' : `onclick="pickDate('${ds}')"`}>${d}</div>`;
+  }
+  let slots = '';
+  if (state.date) {
+    slots = `<h2 style="margin-top:22px">Horários para ${fmtDate(state.date)}</h2><div class="slots">` +
+      HOURS.map(h => {
+        const taken = isTaken(state.date, state.pro.id, h);
+        return `<div class="slot ${taken ? 'taken' : ''} ${state.time === h ? 'sel' : ''}"
+          ${taken ? '' : `onclick="pickTime('${h}')"`}>${h}</div>`;
+      }).join('') + '</div>';
+  }
+  $('panel').innerHTML = `<h2>Escolha data e horário</h2>
+    <div class="cal-head">
+      <button onclick="moveMonth(-1)">‹</button>
+      <b style="text-transform:capitalize">${monthName}</b>
+      <button onclick="moveMonth(1)">›</button>
+    </div>
+    <div class="cal">${cells}</div>${slots}` + nav(!state.date || !state.time);
+}
+
+const dateStr = d => d.toISOString().slice(0,10);
+const fmtDate = ds => new Date(ds + 'T12:00').toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' });
+
+function pick(what, id) {
+  if (what === 'service') state.service = SERVICES.find(s => s.id === id);
+  if (what === 'pro') { state.pro = PROS.find(p => p.id === id); state.date = null; state.time = null; }
+  render();
+}
+function pickDate(ds) { state.date = ds; state.time = null; render(); }
+function pickTime(h) { state.time = h; render(); }
+function moveMonth(d) {
+  state.viewMonth = new Date(state.viewMonth.getFullYear(), state.viewMonth.getMonth()+d, 1);
+  render();
+}
+function back() { state.step--; render(); }
+function next() {
+  if (state.step === 3) { confirm_(); return; }
+  state.step++; render();
+}
+function confirm_() {
+  const nome = $('c-nome').value.trim();
+  const tel = $('c-tel').value.trim();
+  if (!nome || tel.replace(/\D/g,'').length < 10) { alert('Preencha nome e WhatsApp válido.'); return; }
+  appointments.push({
+    id: Date.now(), nome, tel,
+    service: state.service.name, price: state.service.price,
+    proId: state.pro.id, pro: state.pro.name,
+    date: state.date, time: state.time,
+  });
+  save();
+  $('panel').innerHTML = `<div class="success">
+    <div class="big">✅</div>
+    <h2>Agendado com sucesso!</h2>
+    <p style="color:#9aa3ad;margin:12px 0;line-height:1.8">
+      ${state.service.name} com <b>${state.pro.name}</b><br>
+      ${fmtDate(state.date)} às ${state.time}<br>
+      Enviaremos lembrete no WhatsApp 📲
+    </p>
+    <button class="btn btn-next" onclick="reset()">Fazer novo agendamento</button>
+  </div>`;
+  $('steps').innerHTML = '';
+  renderMy();
+}
+function reset() {
+  state = { step:0, service:null, pro:null, date:null, time:null, viewMonth: new Date(today.getFullYear(), today.getMonth(), 1) };
+  render();
+}
+function cancelAppt(id) {
+  appointments = appointments.filter(a => a.id !== id);
+  save(); renderMy();
+}
+function renderMy() {
+  const future = appointments.filter(a => a.date >= dateStr(today));
+  $('my').innerHTML = future.length ? `<h2>📋 Meus agendamentos</h2>` + future.map(a => `
+    <div class="appt">
+      <span><b>${a.service}</b> · ${a.pro} · ${fmtDate(a.date)} às ${a.time}</span>
+      <button onclick="cancelAppt(${a.id})">Cancelar</button>
+    </div>`).join('') : '';
+}
+
+render();
+</script>
+</body>
+</html>

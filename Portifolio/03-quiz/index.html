@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz de Programação</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { min-height:100vh; background:linear-gradient(135deg,#41295a,#2F0743); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .card { background:#fff; border-radius:20px; padding:32px; width:100%; max-width:560px; box-shadow:0 20px 60px rgba(0,0,0,.4); }
+  h1 { color:#41295a; margin-bottom:8px; }
+  .sub { color:#777; margin-bottom:24px; }
+  .btn { display:block; width:100%; padding:14px; margin-bottom:12px; border:2px solid #e0d6ef; border-radius:12px; background:#faf8fd; font-size:16px; cursor:pointer; text-align:left; transition:all .15s; }
+  .btn:hover:not(:disabled) { border-color:#8e44ad; background:#f3e9fb; }
+  .btn.correct { border-color:#27ae60; background:#d4f5e2; }
+  .btn.wrong { border-color:#e74c3c; background:#fde3e0; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; color:#666; font-size:14px; }
+  .timer { font-weight:700; color:#8e44ad; }
+  .timer.low { color:#e74c3c; }
+  .bar { height:8px; background:#eee; border-radius:4px; margin-bottom:24px; overflow:hidden; }
+  .bar div { height:100%; background:linear-gradient(90deg,#8e44ad,#e056fd); transition:width .3s; }
+  .start-btn, .next-btn { width:100%; padding:16px; border:none; border-radius:12px; background:#8e44ad; color:#fff; font-size:18px; font-weight:700; cursor:pointer; margin-top:8px; }
+  .start-btn:hover, .next-btn:hover { background:#9b59b6; }
+  .result h2 { color:#41295a; margin-bottom:12px; }
+  .score { font-size:56px; font-weight:800; color:#8e44ad; margin:16px 0; }
+  .hidden { display:none; }
+  select { padding:10px; border-radius:10px; border:2px solid #e0d6ef; font-size:16px; margin-bottom:16px; width:100%; }
+</style>
+</head>
+<body>
+<div class="card">
+  <!-- Tela inicial -->
+  <div id="start-screen">
+    <h1>🧠 Quiz de Programação</h1>
+    <p class="sub">Teste seus conhecimentos! 15 segundos por pergunta.</p>
+    <select id="level">
+      <option value="facil">Nível: Fácil</option>
+      <option value="medio">Nível: Médio</option>
+    </select>
+    <button class="start-btn" onclick="start()">Começar</button>
+  </div>
+
+  <!-- Tela do quiz -->
+  <div id="quiz-screen" class="hidden">
+    <div class="top">
+      <span id="progress-text"></span>
+      <span class="timer" id="timer">15s</span>
+    </div>
+    <div class="bar"><div id="bar" style="width:0%"></div></div>
+    <h2 id="question" style="margin-bottom:20px;color:#333"></h2>
+    <div id="answers"></div>
+    <button class="next-btn hidden" id="next" onclick="next()">Próxima →</button>
+  </div>
+
+  <!-- Tela de resultado -->
+  <div id="result-screen" class="hidden result">
+    <h2>Resultado</h2>
+    <div class="score" id="final-score"></div>
+    <p id="message" class="sub"></p>
+    <button class="start-btn" onclick="location.reload()">Jogar novamente</button>
+  </div>
+</div>
+<script>
+const QUESTIONS = {
+  facil: [
+    { q: "O que significa HTML?", a: ["HyperText Markup Language", "High Tech Modern Language", "Home Tool Markup Language", "Hyperlink Text Mode Language"], c: 0 },
+    { q: "Qual tag cria um link em HTML?", a: ["<link>", "<a>", "<href>", "<url>"], c: 1 },
+    { q: "Qual linguagem roda no navegador?", a: ["Python", "C++", "JavaScript", "Java"], c: 2 },
+    { q: "O que o CSS controla?", a: ["A lógica do site", "O estilo visual", "O banco de dados", "O servidor"], c: 1 },
+    { q: "Como se declara uma variável moderna em JS?", a: ["var apenas", "let ou const", "int x", "dim x"], c: 1 },
+    { q: "Qual símbolo inicia um comentário em Python?", a: ["//", "<!--", "#", "/*"], c: 2 },
+  ],
+  medio: [
+    { q: "O que retorna typeof null em JavaScript?", a: ["'null'", "'undefined'", "'object'", "'boolean'"], c: 2 },
+    { q: "O que é uma API REST?", a: ["Um banco de dados", "Um padrão de comunicação via HTTP", "Uma linguagem de programação", "Um framework CSS"], c: 1 },
+    { q: "Qual método HTTP atualiza um recurso por completo?", a: ["GET", "POST", "PUT", "DELETE"], c: 2 },
+    { q: "O que faz o método map() em JS?", a: ["Filtra elementos", "Transforma cada elemento e retorna novo array", "Ordena o array", "Remove duplicados"], c: 1 },
+    { q: "Em Python, o que é uma list comprehension?", a: ["Um tipo de loop infinito", "Uma forma concisa de criar listas", "Um método de ordenação", "Uma função lambda"], c: 1 },
+    { q: "O que significa o status HTTP 404?", a: ["Sucesso", "Erro do servidor", "Não autorizado", "Não encontrado"], c: 3 },
+  ]
+};
+
+let questions = [], idx = 0, score = 0, timeLeft = 15, interval = null;
+
+const $ = id => document.getElementById(id);
+
+function start() {
+  questions = [...QUESTIONS[$('level').value]].sort(() => Math.random() - 0.5);
+  $('start-screen').classList.add('hidden');
+  $('quiz-screen').classList.remove('hidden');
+  idx = 0; score = 0;
+  show();
+}
+function show() {
+  const q = questions[idx];
+  $('progress-text').textContent = `Pergunta ${idx+1} de ${questions.length}`;
+  $('bar').style.width = `${(idx / questions.length) * 100}%`;
+  $('question').textContent = q.q;
+  $('next').classList.add('hidden');
+  $('answers').innerHTML = '';
+  q.a.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.textContent = opt;
+    b.onclick = () => answer(i, b);
+    $('answers').appendChild(b);
+  });
+  startTimer();
+}
+function startTimer() {
+  timeLeft = 15;
+  updateTimer();
+  clearInterval(interval);
+  interval = setInterval(() => {
+    timeLeft--;
+    updateTimer();
+    if (timeLeft <= 0) answer(-1, null);
+  }, 1000);
+}
+function updateTimer() {
+  const t = $('timer');
+  t.textContent = `${timeLeft}s`;
+  t.classList.toggle('low', timeLeft <= 5);
+}
+function answer(i, btn) {
+  clearInterval(interval);
+  const correct = questions[idx].c;
+  document.querySelectorAll('.btn').forEach((b, j) => {
+    b.disabled = true;
+    if (j === correct) b.classList.add('correct');
+  });
+  if (i === correct) { score++; }
+  else if (btn) btn.classList.add('wrong');
+  $('next').classList.remove('hidden');
+  $('next').textContent = idx === questions.length - 1 ? 'Ver resultado 🏁' : 'Próxima →';
+}
+function next() {
+  idx++;
+  if (idx < questions.length) show();
+  else finish();
+}
+function finish() {
+  $('quiz-screen').classList.add('hidden');
+  $('result-screen').classList.remove('hidden');
+  $('final-score').textContent = `${score}/${questions.length}`;
+  const pct = score / questions.length;
+  $('message').textContent =
+    pct === 1 ? '🏆 Perfeito! Você é fera!' :
+    pct >= .7 ? '🎉 Muito bem! Quase lá!' :
+    pct >= .4 ? '👍 Bom começo, continue estudando!' :
+    '📚 Não desanime, pratique mais!';
+}
+</script>
+</body>
+</html>

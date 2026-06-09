@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lista de Tarefas</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { min-height:100vh; background:linear-gradient(135deg,#0f2027,#2c5364); display:flex; justify-content:center; padding:40px 16px; }
+  .app { width:100%; max-width:520px; }
+  h1 { color:#fff; text-align:center; margin-bottom:24px; font-weight:600; }
+  .input-row { display:flex; gap:10px; margin-bottom:20px; }
+  input[type=text] { flex:1; padding:14px 16px; border:none; border-radius:12px; font-size:16px; background:#ffffffee; }
+  input:focus { outline:2px solid #4fc3f7; }
+  .add-btn { padding:14px 22px; border:none; border-radius:12px; background:#4fc3f7; color:#06283d; font-size:16px; font-weight:700; cursor:pointer; }
+  .add-btn:hover { background:#81d4fa; }
+  .filters { display:flex; gap:8px; margin-bottom:16px; justify-content:center; }
+  .filters button { padding:6px 16px; border:none; border-radius:20px; cursor:pointer; background:#ffffff22; color:#fff; }
+  .filters button.active { background:#4fc3f7; color:#06283d; font-weight:700; }
+  ul { list-style:none; }
+  li { background:#ffffffee; border-radius:12px; padding:14px 16px; margin-bottom:10px; display:flex; align-items:center; gap:12px; animation:slide .2s ease; }
+  @keyframes slide { from { opacity:0; transform:translateY(-8px);} to { opacity:1; transform:none;} }
+  li.done span { text-decoration:line-through; color:#999; }
+  li span { flex:1; font-size:16px; }
+  .del { border:none; background:none; color:#e74c3c; font-size:18px; cursor:pointer; }
+  .count { color:#ffffffaa; text-align:center; margin-top:16px; font-size:14px; }
+  .empty { color:#ffffff77; text-align:center; padding:30px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>📝 Minhas Tarefas</h1>
+  <div class="input-row">
+    <input type="text" id="task-input" placeholder="O que precisa ser feito?" maxlength="120">
+    <button class="add-btn" onclick="addTask()">Adicionar</button>
+  </div>
+  <div class="filters">
+    <button class="active" data-f="all" onclick="setFilter('all',this)">Todas</button>
+    <button data-f="active" onclick="setFilter('active',this)">Pendentes</button>
+    <button data-f="done" onclick="setFilter('done',this)">Concluídas</button>
+  </div>
+  <ul id="list"></ul>
+  <p class="count" id="count"></p>
+</div>
+<script>
+let tasks = [];
+let filter = 'all';
+const input = document.getElementById('task-input');
+const list = document.getElementById('list');
+const count = document.getElementById('count');
+
+// Persistência: usa localStorage quando disponível (abra como arquivo local ou em servidor)
+try { tasks = JSON.parse(localStorage.getItem('tasks') || '[]'); } catch(e) {}
+function save() { try { localStorage.setItem('tasks', JSON.stringify(tasks)); } catch(e) {} }
+
+function addTask() {
+  const text = input.value.trim();
+  if (!text) return;
+  tasks.push({ id: Date.now(), text, done: false });
+  input.value = '';
+  save(); render();
+}
+function toggle(id) {
+  const t = tasks.find(t => t.id === id);
+  if (t) t.done = !t.done;
+  save(); render();
+}
+function remove(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  save(); render();
+}
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+function render() {
+  const shown = tasks.filter(t =>
+    filter === 'all' || (filter === 'done' ? t.done : !t.done));
+  list.innerHTML = shown.length ? '' : '<p class="empty">Nenhuma tarefa aqui 🎉</p>';
+  shown.forEach(t => {
+    const li = document.createElement('li');
+    li.className = t.done ? 'done' : '';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = t.done;
+    cb.onchange = () => toggle(t.id);
+    const span = document.createElement('span');
+    span.textContent = t.text;
+    const del = document.createElement('button');
+    del.className = 'del'; del.textContent = '🗑';
+    del.onclick = () => remove(t.id);
+    li.append(cb, span, del);
+    list.appendChild(li);
+  });
+  const pend = tasks.filter(t => !t.done).length;
+  count.textContent = tasks.length ? `${pend} pendente(s) de ${tasks.length}` : '';
+}
+input.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+render();
+</script>
+</body>
+</html>

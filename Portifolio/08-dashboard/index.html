@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Admin | Dashboard de Vendas</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { background:#f1f5f9; color:#1e293b; }
+  .layout { display:flex; min-height:100vh; }
+  /* Sidebar */
+  aside { width:230px; background:#0f172a; color:#cbd5e1; padding:24px 0; flex-shrink:0; }
+  .brand { font-size:20px; font-weight:800; color:#fff; padding:0 24px 24px; }
+  .brand span { color:#38bdf8; }
+  .menu a { display:flex; gap:12px; padding:13px 24px; color:#94a3b8; text-decoration:none; font-size:14px; border-left:3px solid transparent; }
+  .menu a.active, .menu a:hover { background:#1e293b; color:#fff; border-left-color:#38bdf8; }
+  /* Main */
+  main { flex:1; padding:28px; min-width:0; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:12px; }
+  .topbar h1 { font-size:24px; }
+  .topbar select { padding:10px 14px; border-radius:10px; border:1px solid #cbd5e1; background:#fff; font-size:14px; cursor:pointer; }
+  /* KPIs */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px; margin-bottom:24px; }
+  .kpi { background:#fff; border-radius:14px; padding:20px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .kpi .lbl { font-size:13px; color:#64748b; display:flex; justify-content:space-between; }
+  .kpi .val { font-size:26px; font-weight:800; margin:8px 0 4px; }
+  .kpi .delta { font-size:13px; font-weight:600; }
+  .up { color:#16a34a; } .down { color:#dc2626; }
+  /* Cards */
+  .row { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:24px; }
+  @media (max-width:900px){ .row { grid-template-columns:1fr; } aside { display:none; } }
+  .card { background:#fff; border-radius:14px; padding:20px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .card h2 { font-size:16px; margin-bottom:16px; }
+  canvas { width:100% !important; }
+  /* Tabela */
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:#64748b; font-size:12px; text-transform:uppercase; padding:10px 12px; border-bottom:2px solid #e2e8f0; cursor:pointer; user-select:none; }
+  th:hover { color:#0f172a; }
+  td { padding:12px; border-bottom:1px solid #f1f5f9; }
+  tr:hover td { background:#f8fafc; }
+  .pill { padding:3px 12px; border-radius:14px; font-size:12px; font-weight:600; }
+  .ok { background:#dcfce7; color:#15803d; }
+  .pend { background:#fef9c3; color:#a16207; }
+  .canc { background:#fee2e2; color:#b91c1c; }
+  .search-row { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .search-row input, .search-row select { padding:9px 14px; border:1px solid #cbd5e1; border-radius:10px; font-size:14px; }
+  .search-row input { flex:1; min-width:180px; }
+  .pager { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; align-items:center; font-size:13px; color:#64748b; }
+  .pager button { padding:6px 12px; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; }
+  .pager button:disabled { opacity:.4; cursor:default; }
+  /* Barras de produto */
+  .pbar { margin-bottom:14px; }
+  .pbar .t { display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
+  .pbar .bg { height:8px; background:#e2e8f0; border-radius:4px; overflow:hidden; }
+  .pbar .fill { height:100%; background:linear-gradient(90deg,#38bdf8,#6366f1); }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="brand">📊 Painel<span>Admin</span></div>
+  <nav class="menu">
+    <a href="#" class="active" data-view="dashboard" onclick="showView('dashboard');return false">📈 Dashboard</a>
+    <a href="#" data-view="vendas" onclick="showView('vendas');return false">🛒 Vendas</a>
+    <a href="#" data-view="clientes" onclick="showView('clientes');return false">👥 Clientes</a>
+    <a href="#" data-view="produtos" onclick="showView('produtos');return false">📦 Produtos</a>
+    <a href="#" data-view="config" onclick="showView('config');return false">⚙️ Configurações</a>
+  </nav>
+</aside>
+<main>
+<div class="view" id="view-dashboard">
+  <div class="topbar">
+    <h1>Dashboard de Vendas</h1>
+    <select id="period" onchange="setPeriod()">
+      <option value="7">Últimos 7 dias</option>
+      <option value="30" selected>Últimos 30 dias</option>
+      <option value="90">Últimos 90 dias</option>
+    </select>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="row">
+    <div class="card">
+      <h2>Receita por dia</h2>
+      <canvas id="chart" height="120"></canvas>
+    </div>
+    <div class="card">
+      <h2>Produtos mais vendidos</h2>
+      <div id="top-products"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Últimos pedidos</h2>
+    <div class="search-row">
+      <input id="tbl-search" placeholder="Buscar cliente ou produto..." oninput="page=1;renderTable()">
+      <select id="tbl-status" onchange="page=1;renderTable()">
+        <option value="">Todos os status</option>
+        <option>Concluído</option><option>Pendente</option><option>Cancelado</option>
+      </select>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th onclick="sortBy('id')">Pedido ⇅</th>
+          <th onclick="sortBy('cliente')">Cliente ⇅</th>
+          <th onclick="sortBy('produto')">Produto ⇅</th>
+          <th onclick="sortBy('valor')">Valor ⇅</th>
+          <th onclick="sortBy('data')">Data ⇅</th>
+          <th>Status</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button id="pg-prev" onclick="page--;renderTable()">‹ Anterior</button>
+      <span id="pg-info"></span>
+      <button id="pg-next" onclick="page++;renderTable()">Próxima ›</button>
+    </div>
+  </div>
+</div><!-- /view-dashboard -->
+
+<div class="view" id="view-vendas" style="display:none">
+  <div class="topbar"><h1>🛒 Vendas</h1></div>
+  <div class="card">
+    <div class="search-row">
+      <input id="v-search" placeholder="Buscar cliente ou produto..." oninput="vPage=1;renderVendas()">
+      <select id="v-status" onchange="vPage=1;renderVendas()">
+        <option value="">Todos os status</option>
+        <option>Concluído</option><option>Pendente</option><option>Cancelado</option>
+      </select>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Pedido</th><th>Cliente</th><th>Produto</th><th>Valor</th><th>Data</th><th>Status</th><th>Ação</th></tr></thead>
+        <tbody id="v-tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button id="v-prev" onclick="vPage--;renderVendas()">‹ Anterior</button>
+      <span id="v-info"></span>
+      <button id="v-next" onclick="vPage++;renderVendas()">Próxima ›</button>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="view-clientes" style="display:none">
+  <div class="topbar"><h1>👥 Clientes</h1></div>
+  <div class="card">
+    <div class="search-row">
+      <input id="c-search" placeholder="Buscar cliente..." oninput="renderClientes()">
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Cliente</th><th>Pedidos</th><th>Total gasto</th><th>Ticket médio</th><th>Última compra</th></tr></thead>
+        <tbody id="c-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="view-produtos" style="display:none">
+  <div class="topbar"><h1>📦 Produtos</h1></div>
+  <div class="card">
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Produto</th><th>Unidades vendidas</th><th>Receita total</th><th>% da receita</th></tr></thead>
+        <tbody id="p-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="view-config" style="display:none">
+  <div class="topbar"><h1>⚙️ Configurações</h1></div>
+  <div class="card" style="max-width:480px">
+    <h2>Dados da empresa</h2>
+    <label style="display:block;font-size:13px;color:#64748b;margin:12px 0 5px">Nome da empresa</label>
+    <input id="cfg-nome" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px" placeholder="Minha Empresa LTDA">
+    <label style="display:block;font-size:13px;color:#64748b;margin:12px 0 5px">E-mail de notificações</label>
+    <input id="cfg-email" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px" placeholder="contato@empresa.com">
+    <label style="display:block;font-size:13px;color:#64748b;margin:12px 0 5px">Meta mensal de receita (R$)</label>
+    <input id="cfg-meta" type="number" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px" placeholder="50000">
+    <button onclick="saveConfig()" style="margin-top:18px;padding:13px 28px;border:none;border-radius:10px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer">Salvar</button>
+    <span id="cfg-msg" style="margin-left:12px;color:#16a34a;font-size:14px"></span>
+  </div>
+</div>
+</main>
+</div>
+
+<script>
+// ---------- geração de dados (simula API) ----------
+const NAMES = ["Ana Souza","Bruno Lima","Carla Dias","Daniel Rocha","Edu Martins","Fernanda Alves","Gabriel Pinto","Helena Costa","Igor Nunes","Julia Ramos","Kaio Teles","Lara Mendes","Marcos Vidal","Nina Barros","Otavio Reis","Paula Cunha"];
+const PRODS = ["Notebook X15","Smartphone Pro","Fone ANC","Smart TV 55\"","Teclado Mecânico","Mouse RGB","Smartwatch Fit","Caixa de Som"];
+const STATUS = ["Concluído","Concluído","Concluído","Pendente","Cancelado"];
+
+function seededRand(seed) {
+  return () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+}
+const rnd = seededRand(42);
+
+const ORDERS = [];
+const now = new Date();
+for (let i = 0; i < 280; i++) {
+  const daysAgo = Math.floor(rnd() * 90);
+  const d = new Date(now); d.setDate(d.getDate() - daysAgo);
+  ORDERS.push({
+    id: 1000 + i,
+    cliente: NAMES[Math.floor(rnd()*NAMES.length)],
+    produto: PRODS[Math.floor(rnd()*PRODS.length)],
+    valor: Math.round((80 + rnd()*4800) * 100) / 100,
+    data: d.toISOString().slice(0,10),
+    status: STATUS[Math.floor(rnd()*STATUS.length)],
+  });
+}
+
+// ---------- estado ----------
+let periodDays = 30, page = 1, sortKey = 'data', sortDir = -1;
+const PER_PAGE = 8;
+const $ = id => document.getElementById(id);
+const fmt = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+
+function inPeriod(o, days = periodDays, offset = 0) {
+  const lim = new Date(now); lim.setDate(lim.getDate() - days - offset);
+  const end = new Date(now); end.setDate(end.getDate() - offset);
+  const d = new Date(o.data);
+  return d >= lim && d <= end;
+}
+
+// ---------- KPIs ----------
+function renderKPIs() {
+  const cur = ORDERS.filter(o => inPeriod(o) && o.status !== 'Cancelado');
+  const prev = ORDERS.filter(o => inPeriod(o, periodDays, periodDays) && o.status !== 'Cancelado');
+  const rev = cur.reduce((s,o) => s+o.valor, 0);
+  const revPrev = prev.reduce((s,o) => s+o.valor, 0) || 1;
+  const ticket = cur.length ? rev/cur.length : 0;
+  const cancel = ORDERS.filter(o => inPeriod(o) && o.status === 'Cancelado').length;
+  const delta = ((rev - revPrev) / revPrev * 100);
+  const dOrders = ((cur.length - prev.length) / (prev.length||1) * 100);
+
+  const kpis = [
+    { lbl:'Receita', icon:'💵', val:fmt(rev), d:delta },
+    { lbl:'Pedidos', icon:'🛒', val:cur.length, d:dOrders },
+    { lbl:'Ticket médio', icon:'🎯', val:fmt(ticket), d:delta - dOrders },
+    { lbl:'Cancelamentos', icon:'⚠️', val:cancel, d:null },
+  ];
+  $('kpis').innerHTML = kpis.map(k => `
+    <div class="kpi">
+      <div class="lbl"><span>${k.lbl}</span><span>${k.icon}</span></div>
+      <div class="val">${k.val}</div>
+      ${k.d === null ? '' : `<div class="delta ${k.d >= 0 ? 'up' : 'down'}">${k.d >= 0 ? '▲' : '▼'} ${Math.abs(k.d).toFixed(1)}% vs período anterior</div>`}
+    </div>`).join('');
+}
+
+// ---------- gráfico (canvas puro) ----------
+function renderChart() {
+  const cv = $('chart');
+  const ctx = cv.getContext('2d');
+  const W = cv.width = cv.parentElement.clientWidth - 40;
+  const H = cv.height = 260;
+
+  const days = [];
+  for (let i = periodDays - 1; i >= 0; i--) {
+    const d = new Date(now); d.setDate(d.getDate() - i);
+    const ds = d.toISOString().slice(0,10);
+    const total = ORDERS.filter(o => o.data === ds && o.status !== 'Cancelado')
+                        .reduce((s,o) => s+o.valor, 0);
+    days.push({ ds, total });
+  }
+  const max = Math.max(...days.map(d => d.total), 1);
+  const padL = 60, padB = 28, padT = 10;
+  const cw = (W - padL) / days.length;
+
+  ctx.clearRect(0,0,W,H);
+  // grid + eixo Y
+  ctx.font = '11px Segoe UI'; ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#e2e8f0';
+  for (let g = 0; g <= 4; g++) {
+    const y = padT + (H - padB - padT) * g / 4;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillText('R$ ' + Math.round(max * (4-g)/4 / 1000) + 'k', 4, y + 4);
+  }
+  // barras
+  days.forEach((d, i) => {
+    const h = (H - padB - padT) * d.total / max;
+    const x = padL + i * cw;
+    const grad = ctx.createLinearGradient(0, H - padB - h, 0, H - padB);
+    grad.addColorStop(0, '#38bdf8'); grad.addColorStop(1, '#6366f1');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x + cw*0.15, H - padB - h, cw*0.7, h);
+  });
+  // labels X
+  ctx.fillStyle = '#94a3b8';
+  const step = Math.ceil(days.length / 8);
+  days.forEach((d, i) => {
+    if (i % step === 0) ctx.fillText(d.ds.slice(8) + '/' + d.ds.slice(5,7), padL + i*cw, H - 8);
+  });
+}
+
+// ---------- top produtos ----------
+function renderTop() {
+  const cur = ORDERS.filter(o => inPeriod(o) && o.status !== 'Cancelado');
+  const byProd = {};
+  cur.forEach(o => byProd[o.produto] = (byProd[o.produto] || 0) + o.valor);
+  const top = Object.entries(byProd).sort((a,b) => b[1]-a[1]).slice(0,5);
+  const max = top[0]?.[1] || 1;
+  $('top-products').innerHTML = top.map(([name, val]) => `
+    <div class="pbar">
+      <div class="t"><span>${name}</span><b>${fmt(val)}</b></div>
+      <div class="bg"><div class="fill" style="width:${val/max*100}%"></div></div>
+    </div>`).join('');
+}
+
+// ---------- tabela ----------
+function sortBy(k) {
+  if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; }
+  renderTable();
+}
+function renderTable() {
+  const term = $('tbl-search').value.toLowerCase();
+  const st = $('tbl-status').value;
+  let rows = ORDERS.filter(o => inPeriod(o))
+    .filter(o => !st || o.status === st)
+    .filter(o => o.cliente.toLowerCase().includes(term) || o.produto.toLowerCase().includes(term));
+  rows.sort((a,b) => (a[sortKey] > b[sortKey] ? 1 : -1) * sortDir);
+
+  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  page = Math.min(Math.max(1, page), pages);
+  const shown = rows.slice((page-1)*PER_PAGE, page*PER_PAGE);
+
+  $('tbody').innerHTML = shown.map(o => `
+    <tr>
+      <td>#${o.id}</td><td>${o.cliente}</td><td>${o.produto}</td>
+      <td><b>${fmt(o.valor)}</b></td>
+      <td>${o.data.split('-').reverse().join('/')}</td>
+      <td><span class="pill ${o.status === 'Concluído' ? 'ok' : o.status === 'Pendente' ? 'pend' : 'canc'}">${o.status}</span></td>
+    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:30px">Nenhum pedido encontrado</td></tr>';
+
+  $('pg-info').textContent = `Página ${page} de ${pages} · ${rows.length} pedidos`;
+  $('pg-prev').disabled = page <= 1;
+  $('pg-next').disabled = page >= pages;
+}
+
+function setPeriod() {
+  periodDays = Number($('period').value);
+  page = 1;
+  renderAll();
+}
+// ---------- navegação entre telas ----------
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.style.display = 'none');
+  $('view-' + v).style.display = 'block';
+  document.querySelectorAll('.menu a').forEach(a =>
+    a.classList.toggle('active', a.dataset.view === v));
+  if (v === 'dashboard') renderChart(); // redesenha ao voltar
+  if (v === 'vendas') renderVendas();
+  if (v === 'clientes') renderClientes();
+  if (v === 'produtos') renderProdutos();
+  if (v === 'config') loadConfig();
+}
+
+// ---------- Vendas (todos os pedidos + cancelar) ----------
+let vPage = 1;
+const V_PER_PAGE = 12;
+function renderVendas() {
+  const term = $('v-search').value.toLowerCase();
+  const st = $('v-status').value;
+  let rows = ORDERS
+    .filter(o => !st || o.status === st)
+    .filter(o => o.cliente.toLowerCase().includes(term) || o.produto.toLowerCase().includes(term))
+    .sort((a,b) => b.data.localeCompare(a.data));
+  const pages = Math.max(1, Math.ceil(rows.length / V_PER_PAGE));
+  vPage = Math.min(Math.max(1, vPage), pages);
+  const shown = rows.slice((vPage-1)*V_PER_PAGE, vPage*V_PER_PAGE);
+  $('v-tbody').innerHTML = shown.map(o => `
+    <tr>
+      <td>#${o.id}</td><td>${o.cliente}</td><td>${o.produto}</td>
+      <td><b>${fmt(o.valor)}</b></td>
+      <td>${o.data.split('-').reverse().join('/')}</td>
+      <td><span class="pill ${o.status === 'Concluído' ? 'ok' : o.status === 'Pendente' ? 'pend' : 'canc'}">${o.status}</span></td>
+      <td>${o.status === 'Pendente' ? `<button onclick="cancelOrder(${o.id})" style="border:none;background:none;color:#dc2626;cursor:pointer;font-size:13px">Cancelar</button>` : '—'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px">Nenhum pedido encontrado</td></tr>';
+  $('v-info').textContent = `Página ${vPage} de ${pages} · ${rows.length} pedidos`;
+  $('v-prev').disabled = vPage <= 1;
+  $('v-next').disabled = vPage >= pages;
+}
+function cancelOrder(id) {
+  const o = ORDERS.find(o => o.id === id);
+  if (o && confirm(`Cancelar pedido #${id} de ${o.cliente}?`)) {
+    o.status = 'Cancelado';
+    renderVendas(); renderKPIs(); renderTop(); renderTable();
+  }
+}
+
+// ---------- Clientes (agregado) ----------
+function renderClientes() {
+  const term = $('c-search').value.toLowerCase();
+  const map = {};
+  ORDERS.filter(o => o.status !== 'Cancelado').forEach(o => {
+    const c = map[o.cliente] || (map[o.cliente] = { pedidos:0, total:0, ultima:'' });
+    c.pedidos++; c.total += o.valor;
+    if (o.data > c.ultima) c.ultima = o.data;
+  });
+  const rows = Object.entries(map)
+    .filter(([nome]) => nome.toLowerCase().includes(term))
+    .sort((a,b) => b[1].total - a[1].total);
+  $('c-tbody').innerHTML = rows.map(([nome, c]) => `
+    <tr>
+      <td><b>${nome}</b></td><td>${c.pedidos}</td>
+      <td>${fmt(c.total)}</td><td>${fmt(c.total/c.pedidos)}</td>
+      <td>${c.ultima.split('-').reverse().join('/')}</td>
+    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px">Nenhum cliente encontrado</td></tr>';
+}
+
+// ---------- Produtos (agregado) ----------
+function renderProdutos() {
+  const map = {};
+  let totalRev = 0;
+  ORDERS.filter(o => o.status !== 'Cancelado').forEach(o => {
+    const p = map[o.produto] || (map[o.produto] = { un:0, rev:0 });
+    p.un++; p.rev += o.valor; totalRev += o.valor;
+  });
+  const rows = Object.entries(map).sort((a,b) => b[1].rev - a[1].rev);
+  $('p-tbody').innerHTML = rows.map(([nome, p]) => `
+    <tr>
+      <td><b>${nome}</b></td><td>${p.un}</td><td>${fmt(p.rev)}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="flex:1;max-width:160px;height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden">
+            <div style="height:100%;width:${(p.rev/totalRev*100).toFixed(1)}%;background:linear-gradient(90deg,#38bdf8,#6366f1)"></div>
+          </div>
+          ${(p.rev/totalRev*100).toFixed(1)}%
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+// ---------- Configurações ----------
+function loadConfig() {
+  let cfg = {};
+  try { cfg = JSON.parse(localStorage.getItem('cfg') || '{}'); } catch(e) {}
+  $('cfg-nome').value = cfg.nome || '';
+  $('cfg-email').value = cfg.email || '';
+  $('cfg-meta').value = cfg.meta || '';
+}
+function saveConfig() {
+  const cfg = { nome: $('cfg-nome').value, email: $('cfg-email').value, meta: $('cfg-meta').value };
+  try { localStorage.setItem('cfg', JSON.stringify(cfg)); } catch(e) {}
+  $('cfg-msg').textContent = '✓ Salvo!';
+  setTimeout(() => $('cfg-msg').textContent = '', 2000);
+}
+
+function renderAll() { renderKPIs(); renderChart(); renderTop(); renderTable(); }
+window.addEventListener('resize', renderChart);
+renderAll();
+</script>
+</body>
+</html>

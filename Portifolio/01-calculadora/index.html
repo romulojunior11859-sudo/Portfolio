@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body { min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#1e1e2f,#2d2d44); }
+  .calc { background:#16161f; border-radius:20px; padding:24px; width:320px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  .display { background:#0d0d14; border-radius:12px; padding:20px; text-align:right; margin-bottom:16px; min-height:90px; }
+  .prev { color:#888; font-size:14px; min-height:18px; }
+  .curr { color:#fff; font-size:36px; font-weight:600; word-break:break-all; }
+  .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  button { border:none; border-radius:10px; padding:18px 0; font-size:18px; cursor:pointer; background:#26263a; color:#fff; transition:filter .15s, transform .1s; }
+  button:hover { filter:brightness(1.3); }
+  button:active { transform:scale(.95); }
+  .op { background:#3a3a5c; color:#9f9fff; }
+  .eq { background:#6c5ce7; grid-column:span 2; }
+  .clr { background:#e74c3c33; color:#ff7675; }
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="display">
+    <div class="prev" id="prev"></div>
+    <div class="curr" id="curr">0</div>
+  </div>
+  <div class="keys">
+    <button class="clr" onclick="clearAll()">C</button>
+    <button class="clr" onclick="del()">⌫</button>
+    <button class="op" onclick="setOp('%')">%</button>
+    <button class="op" onclick="setOp('/')">÷</button>
+    <button onclick="num('7')">7</button>
+    <button onclick="num('8')">8</button>
+    <button onclick="num('9')">9</button>
+    <button class="op" onclick="setOp('*')">×</button>
+    <button onclick="num('4')">4</button>
+    <button onclick="num('5')">5</button>
+    <button onclick="num('6')">6</button>
+    <button class="op" onclick="setOp('-')">−</button>
+    <button onclick="num('1')">1</button>
+    <button onclick="num('2')">2</button>
+    <button onclick="num('3')">3</button>
+    <button class="op" onclick="setOp('+')">+</button>
+    <button onclick="num('0')">0</button>
+    <button onclick="num('.')">.</button>
+    <button class="eq" onclick="calc()">=</button>
+  </div>
+</div>
+<script>
+let curr = '0', prev = null, op = null, fresh = true;
+const $curr = document.getElementById('curr');
+const $prev = document.getElementById('prev');
+
+function render() {
+  $curr.textContent = curr;
+  $prev.textContent = prev !== null ? `${prev} ${symbol(op)}` : '';
+}
+function symbol(o){ return {'/':'÷','*':'×','-':'−','+':'+','%':'%'}[o] || ''; }
+function num(d) {
+  if (d === '.' && curr.includes('.') && !fresh) return;
+  curr = fresh ? (d === '.' ? '0.' : d) : curr + d;
+  fresh = false;
+  render();
+}
+function setOp(o) {
+  if (prev !== null && !fresh) calc();
+  prev = parseFloat(curr); op = o; fresh = true;
+  render();
+}
+function calc() {
+  if (prev === null || op === null) return;
+  const c = parseFloat(curr);
+  let r;
+  switch(op) {
+    case '+': r = prev + c; break;
+    case '-': r = prev - c; break;
+    case '*': r = prev * c; break;
+    case '/': r = c === 0 ? 'Erro' : prev / c; break;
+    case '%': r = prev % c; break;
+  }
+  curr = typeof r === 'number' ? String(parseFloat(r.toFixed(10))) : r;
+  prev = null; op = null; fresh = true;
+  render();
+}
+function clearAll(){ curr='0'; prev=null; op=null; fresh=true; render(); }
+function del(){ curr = curr.length > 1 ? curr.slice(0,-1) : '0'; if (curr==='0') fresh=true; render(); }
+
+document.addEventListener('keydown', e => {
+  if (/[0-9.]/.test(e.key)) num(e.key);
+  else if (['+','-','*','/','%'].includes(e.key)) setOp(e.key);
+  else if (e.key === 'Enter' || e.key === '=') calc();
+  else if (e.key === 'Backspace') del();
+  else if (e.key === 'Escape') clearAll();
+});
+</script>
+</body>
+</html>
